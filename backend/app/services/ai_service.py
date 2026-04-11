@@ -50,12 +50,36 @@ async def stream_wall_route_plan(
         "routes tailored to the climber's ability, physical limitations, and preferences. "
         "Be specific, practical, and safety-conscious. Focus on injury prevention."
     )
+    # Build path context if the user pre-selected a path
+    path_context = ""
+    if preferences.get("path_pct"):
+        pts = preferences["path_pct"]
+        sp = preferences.get("start_pct", {})
+        ep = preferences.get("end_pct", {})
+        path_context = (
+            f"\n\nIMPORTANT: The climber has pre-selected a {len(pts)}-hold path. "
+            f"It starts at approximately x={sp.get('x', '?'):.1f}%, y={sp.get('y', '?'):.1f}% "
+            f"and ends at approximately x={ep.get('x', '?'):.1f}%, y={ep.get('y', '?'):.1f}% "
+            "(measured from top-left of the image). "
+            "Anchor your move-by-move sequence to this specific path — describe the holds "
+            "the climber would encounter moving from the start position to the end position."
+        )
+    elif preferences.get("start_pct") and preferences.get("end_pct"):
+        sp = preferences["start_pct"]
+        ep = preferences["end_pct"]
+        path_context = (
+            f"\n\nThe climber has selected a start hold at approximately "
+            f"x={sp.get('x', '?'):.1f}%, y={sp.get('y', '?'):.1f}% and an end hold at "
+            f"x={ep.get('x', '?'):.1f}%, y={ep.get('y', '?'):.1f}% (from top-left). "
+            "Focus your route description on the path between these two points."
+        )
+
     user_text = f"""Analyze this climbing wall image and suggest the best route for this climber.
 
 Climber profile:
 {_profile_context(profile)}
 
-Session preferences: {json.dumps(preferences) if preferences else "none specified"}
+Session preferences: {json.dumps({k: v for k, v in preferences.items() if k not in ("path_pct", "start_pct", "end_pct")}) if preferences else "none specified"}{path_context}
 
 Please provide:
 1. **Wall Overview** - Hold types, wall angle, and key features you can see
@@ -230,6 +254,134 @@ Format as a clear, week-by-week schedule."""
     ) as stream:
         async for text in stream.text_stream:
             yield text
+
+
+async def detect_wall_holds(
+    image_bytes: bytes,
+    media_type: str,
+    profile: Any | None,
+    preferences: dict[str, Any],
+    start_pos: tuple[float, float] | None = None,
+    end_pos: tuple[float, float] | None = None,
+) -> dict[str, Any]:
+    """
+    Ask Claude to identify climbing holds and return their positions as percentage
+    coordinates, plus a suggested route path order.
+
+    When start_pos and end_pos are provided (as 0-100 % coordinates), Claude anchors
+    the route to those user-selected holds and fills in intermediate holds between them.
+
+    Returns JSON like:
+    {
+      "holds": [{"id": 1, "x": 45.2, "y": 72.1, "color": "blue", "type": "crimp"}, ...],
+      "route": [1, 3, 5, 2],
+      "estimated_grade": "V3",
+      "description": "Brief route overview"
+    }
+    """
+    image_b64 = base64.standard_b64encode(image_bytes).decode("utf-8")
+    challenge = preferences.get("challenge_level", "moderate")
+
+    json_format = """{
+  "holds": [
+    {"id": 1, "x": <0-100>, "y": <0-100>, "color": "<color if visible or 'unknown'>", "type": "<crimp|jug|sloper|pinch|pocket|foothold|unknown>"},
+    ...
+  ],
+  "route": [<hold id>, <hold id>, ...],
+  "estimated_grade": "<V-grade or YDS>",
+  "description": "<one sentence route overview>"
+}"""
+
+    json_format_colored = """{
+  "route_color": "<the single hold color for this route, e.g. blue, red, green, yellow, purple, orange, pink, black, white>",
+  "holds": [
+    {"id": 1, "x": <0-100>, "y": <0-100>, "color": "<color>", "type": "<crimp|jug|sloper|pinch|pocket|foothold|unknown>"},
+    ...
+  ],
+  "route": [<hold id>, <hold id>, ...],
+  "estimated_grade": "<V-grade or YDS>",
+  "description": "<one sentence route overview>"
+}"""
+
+    if start_pos and end_pos:
+        user_text = f"""Analyze this climbing wall image carefully.
+
+Climber profile:
+{_profile_context(profile)}
+
+Challenge preference: {challenge}
+
+CLIMBING RULE: Routes are color-coded. Climbers may ONLY use holds of ONE color per route.
+
+The climber marked:
+  START: x≈{start_pos[0]:.1f}%, y≈{start_pos[1]:.1f}% from top-left
+  END:   x≈{end_pos[0]:.1f}%, y≈{end_pos[1]:.1f}% from top-left
+
+Step-by-step instructions:
+1. Find the single hold closest to START and note its color (e.g. green, blue, red). That is the route color.
+2. Find the single hold closest to END — it must be the same route color.
+3. Scan the wall between START and END for same-color holds. Build the shortest logical path.
+4. CRITICAL — spacing rule: each consecutive hold must be at least 8% of image height apart from the previous. If two same-color holds are closer than that, pick only the one that better continues the route toward END. Never include two neighboring holds side-by-side.
+5. Total holds (including START and END): minimum 3, maximum 6. Stop adding holds once the path reaches END.
+6. Every coordinate must be the CENTER of a real, physically visible hold — not empty wall, not between holds.
+7. List holds in climbing order from START (id=1) to END (id=last). The "route" array must match this order exactly.
+
+Return ONLY valid JSON — no markdown, no explanation:
+{json_format_colored}"""
+    else:
+        user_text = f"""Analyze this climbing wall image carefully.
+
+Climber profile:
+{_profile_context(profile)}
+
+Challenge preference: {challenge}
+
+CLIMBING RULE: Routes are color-coded. Climbers may ONLY use holds of ONE color per route.
+
+Step-by-step instructions:
+1. Choose the color route best suited for this climber's level.
+2. Find same-color holds that form a path from the lowest to the highest hold of that color.
+3. CRITICAL — spacing rule: each consecutive hold must be at least 8% of image height apart. If two same-color holds are closer than that, pick only the one that better continues the route. Never include two neighboring holds side-by-side.
+4. Total holds: minimum 4, maximum 6.
+5. Every coordinate must be the CENTER of a real, physically visible hold.
+6. List holds in climbing order bottom to top. The "route" array must match this order exactly.
+
+Return ONLY valid JSON — no markdown, no explanation:
+{json_format_colored}"""
+
+    user_content: list[dict[str, Any]] = [
+        {
+            "type": "image",
+            "source": {"type": "base64", "media_type": media_type, "data": image_b64},
+        },
+        {"type": "text", "text": user_text},
+    ]
+
+    client = get_client()
+    message = await client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=2000,
+        system=(
+            "You are an expert climbing coach with elite ability to read climbing walls. "
+            "When asked for JSON, return ONLY valid JSON with no extra text, markdown, or explanation."
+        ),
+        messages=[{"role": "user", "content": user_content}],
+    )
+    raw = message.content[0].text.strip() if message.content else "{}"
+
+    # Strip accidental markdown fences if Claude adds them despite instructions
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    raw = raw.strip()
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        data = {"route_color": "unknown", "holds": [], "route": [], "estimated_grade": "unknown", "description": "Could not parse hold data."}
+
+    return data
 
 
 async def analyze_route_sync(route: Any) -> str:

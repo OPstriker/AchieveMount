@@ -60,6 +60,52 @@ async def plan_wall_route(
     )
 
 
+@router.post("/detect-holds")
+async def detect_holds(
+    current_user: CurrentUser,
+    session: SessionDep,
+    image: UploadFile = File(..., description="Photo of the climbing wall"),
+    preferences: str = Form(default="{}", description="JSON string of session preferences"),
+    start_x: float | None = Form(default=None, description="Start hold X position as % of image width (0-100)"),
+    start_y: float | None = Form(default=None, description="Start hold Y position as % of image height (0-100)"),
+    end_x: float | None = Form(default=None, description="End hold X position as % of image width (0-100)"),
+    end_y: float | None = Form(default=None, description="End hold Y position as % of image height (0-100)"),
+) -> dict:
+    """
+    Detect climbing holds in a wall photo and return their positions as percentage
+    coordinates, plus a suggested route path.
+
+    When start_x/start_y/end_x/end_y are provided, Claude generates a path
+    anchored to those user-selected start and end holds.
+    """
+    if image.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported image type: {image.content_type}.",
+        )
+    image_bytes = await image.read()
+    if len(image_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large (max 10MB)")
+
+    try:
+        prefs = json.loads(preferences)
+    except json.JSONDecodeError:
+        prefs = {}
+
+    start_pos = (start_x, start_y) if start_x is not None and start_y is not None else None
+    end_pos = (end_x, end_y) if end_x is not None and end_y is not None else None
+
+    profile = crud.get_user_profile(session=session, user_id=current_user.id)
+    return await ai_service.detect_wall_holds(
+        image_bytes=image_bytes,
+        media_type=image.content_type or "image/jpeg",
+        profile=profile,
+        preferences=prefs,
+        start_pos=start_pos,
+        end_pos=end_pos,
+    )
+
+
 @router.post("/route-suggestions")
 async def get_route_suggestions(
     current_user: CurrentUser,
