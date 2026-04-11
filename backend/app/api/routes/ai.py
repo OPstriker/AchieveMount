@@ -3,6 +3,7 @@ import json
 import uuid
 from typing import Any
 
+import anthropic
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
@@ -44,13 +45,18 @@ async def plan_wall_route(
     profile = crud.get_user_profile(session=session, user_id=current_user.id)
 
     async def generate() -> Any:
-        async for chunk in ai_service.stream_wall_route_plan(
-            image_bytes=image_bytes,
-            media_type=image.content_type or "image/jpeg",
-            profile=profile,
-            preferences=prefs,
-        ):
-            yield f"data: {json.dumps(chunk)}\n\n"
+        try:
+            async for chunk in ai_service.stream_wall_route_plan(
+                image_bytes=image_bytes,
+                media_type=image.content_type or "image/jpeg",
+                profile=profile,
+                preferences=prefs,
+            ):
+                yield f"data: {json.dumps(chunk)}\n\n"
+        except anthropic.APITimeoutError:
+            yield 'data: {"error": "AI request timed out — please try again."}\n\n'
+        except anthropic.APIStatusError as e:
+            yield f'data: {{"error": "AI service error: {e.message}"}}\n\n'
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(
@@ -96,14 +102,19 @@ async def detect_holds(
     end_pos = (end_x, end_y) if end_x is not None and end_y is not None else None
 
     profile = crud.get_user_profile(session=session, user_id=current_user.id)
-    return await ai_service.detect_wall_holds(
-        image_bytes=image_bytes,
-        media_type=image.content_type or "image/jpeg",
-        profile=profile,
-        preferences=prefs,
-        start_pos=start_pos,
-        end_pos=end_pos,
-    )
+    try:
+        return await ai_service.detect_wall_holds(
+            image_bytes=image_bytes,
+            media_type=image.content_type or "image/jpeg",
+            profile=profile,
+            preferences=prefs,
+            start_pos=start_pos,
+            end_pos=end_pos,
+        )
+    except anthropic.APITimeoutError:
+        raise HTTPException(status_code=504, detail="AI request timed out — please try again.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(status_code=502, detail=f"AI service error: {e.message}")
 
 
 @router.post("/route-suggestions")

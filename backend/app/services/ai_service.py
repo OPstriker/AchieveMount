@@ -256,44 +256,40 @@ Format as a clear, week-by-week schedule."""
             yield text
 
 
-async def detect_wall_holds(
+async def _parse_claude_json(raw: str) -> dict[str, Any]:
+    """Strip markdown fences and parse JSON from Claude's response."""
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    raw = raw.strip()
+    try:
+        return json.loads(raw)  # type: ignore[no-any-return]
+    except json.JSONDecodeError:
+        return {
+            "route_color": "unknown",
+            "holds": [],
+            "route": [],
+            "estimated_grade": "unknown",
+            "description": "Could not parse hold data.",
+        }
+
+
+async def _detect_holds_vision_fallback(
     image_bytes: bytes,
     media_type: str,
     profile: Any | None,
     preferences: dict[str, Any],
-    start_pos: tuple[float, float] | None = None,
-    end_pos: tuple[float, float] | None = None,
+    start_pos: tuple[float, float] | None,
+    end_pos: tuple[float, float] | None,
 ) -> dict[str, Any]:
-    """
-    Ask Claude to identify climbing holds and return their positions as percentage
-    coordinates, plus a suggested route path order.
-
-    When start_pos and end_pos are provided (as 0-100 % coordinates), Claude anchors
-    the route to those user-selected holds and fills in intermediate holds between them.
-
-    Returns JSON like:
-    {
-      "holds": [{"id": 1, "x": 45.2, "y": 72.1, "color": "blue", "type": "crimp"}, ...],
-      "route": [1, 3, 5, 2],
-      "estimated_grade": "V3",
-      "description": "Brief route overview"
-    }
-    """
+    """Pure-vision fallback: ask Claude to both detect holds AND pick the path."""
     image_b64 = base64.standard_b64encode(image_bytes).decode("utf-8")
     challenge = preferences.get("challenge_level", "moderate")
 
-    json_format = """{
-  "holds": [
-    {"id": 1, "x": <0-100>, "y": <0-100>, "color": "<color if visible or 'unknown'>", "type": "<crimp|jug|sloper|pinch|pocket|foothold|unknown>"},
-    ...
-  ],
-  "route": [<hold id>, <hold id>, ...],
-  "estimated_grade": "<V-grade or YDS>",
-  "description": "<one sentence route overview>"
-}"""
-
     json_format_colored = """{
-  "route_color": "<the single hold color for this route, e.g. blue, red, green, yellow, purple, orange, pink, black, white>",
+  "route_color": "<the single hold color for this route>",
   "holds": [
     {"id": 1, "x": <0-100>, "y": <0-100>, "color": "<color>", "type": "<crimp|jug|sloper|pinch|pocket|foothold|unknown>"},
     ...
@@ -318,13 +314,13 @@ The climber marked:
   END:   x≈{end_pos[0]:.1f}%, y≈{end_pos[1]:.1f}% from top-left
 
 Step-by-step instructions:
-1. Find the single hold closest to START and note its color (e.g. green, blue, red). That is the route color.
-2. Find the single hold closest to END — it must be the same route color.
-3. Scan the wall between START and END for same-color holds. Build the shortest logical path.
-4. CRITICAL — spacing rule: each consecutive hold must be at least 8% of image height apart from the previous. If two same-color holds are closer than that, pick only the one that better continues the route toward END. Never include two neighboring holds side-by-side.
-5. Total holds (including START and END): minimum 3, maximum 6. Stop adding holds once the path reaches END.
-6. Every coordinate must be the CENTER of a real, physically visible hold — not empty wall, not between holds.
-7. List holds in climbing order from START (id=1) to END (id=last). The "route" array must match this order exactly.
+1. Find the hold closest to START and note its color. That is the route color.
+2. Find the hold closest to END — it must be the same color.
+3. Build the shortest logical path of same-color holds between them.
+4. Spacing rule: each consecutive hold must be at least 8% of image height apart.
+5. Total holds (including START and END): minimum 3, maximum 6.
+6. Every coordinate must be the CENTER of a real, physically visible hold.
+7. List holds in climbing order from START (id=1) to END (id=last).
 
 Return ONLY valid JSON — no markdown, no explanation:
 {json_format_colored}"""
@@ -340,23 +336,19 @@ CLIMBING RULE: Routes are color-coded. Climbers may ONLY use holds of ONE color 
 
 Step-by-step instructions:
 1. Choose the color route best suited for this climber's level.
-2. Find same-color holds that form a path from the lowest to the highest hold of that color.
-3. CRITICAL — spacing rule: each consecutive hold must be at least 8% of image height apart. If two same-color holds are closer than that, pick only the one that better continues the route. Never include two neighboring holds side-by-side.
+2. Find same-color holds forming a path from lowest to highest of that color.
+3. Spacing rule: each consecutive hold must be at least 8% of image height apart.
 4. Total holds: minimum 4, maximum 6.
 5. Every coordinate must be the CENTER of a real, physically visible hold.
-6. List holds in climbing order bottom to top. The "route" array must match this order exactly.
+6. List holds in climbing order bottom to top.
 
 Return ONLY valid JSON — no markdown, no explanation:
 {json_format_colored}"""
 
     user_content: list[dict[str, Any]] = [
-        {
-            "type": "image",
-            "source": {"type": "base64", "media_type": media_type, "data": image_b64},
-        },
+        {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
         {"type": "text", "text": user_text},
     ]
-
     client = get_client()
     message = await client.messages.create(
         model="claude-sonnet-4-6",
@@ -367,21 +359,94 @@ Return ONLY valid JSON — no markdown, no explanation:
         ),
         messages=[{"role": "user", "content": user_content}],
     )
-    raw = message.content[0].text.strip() if message.content else "{}"
+    raw = message.content[0].text if message.content else "{}"
+    return await _parse_claude_json(raw)
 
-    # Strip accidental markdown fences if Claude adds them despite instructions
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-    raw = raw.strip()
 
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        data = {"route_color": "unknown", "holds": [], "route": [], "estimated_grade": "unknown", "description": "Could not parse hold data."}
+async def detect_wall_holds(
+    image_bytes: bytes,
+    media_type: str,
+    profile: Any | None,
+    preferences: dict[str, Any],
+    start_pos: tuple[float, float] | None = None,
+    end_pos: tuple[float, float] | None = None,
+) -> dict[str, Any]:
+    """
+    Detect climbing holds and return a suggested route path.
 
-    return data
+    Two-stage pipeline when start_pos/end_pos are provided:
+      1. OpenCV detects real hold positions (HSV color masking → contour centroids)
+      2. Claude receives the verified hold list and picks the best path ordering
+
+    Falls back to pure Claude vision if OpenCV finds no holds.
+    """
+    from app.services import vision_service  # local import avoids circular deps
+
+    if start_pos and end_pos:
+        # --- Stage 1: OpenCV hold detection ---
+        all_holds = vision_service.detect_colored_holds(image_bytes)
+
+        if all_holds:
+            route_color = vision_service.find_route_color(all_holds, start_pos) or "unknown"
+            same_color = [h for h in all_holds if h["color"] == route_color]
+
+            import logging
+            logging.getLogger(__name__).info(
+                "OpenCV detected %d holds total, route_color=%s, filtered to %d same-color holds",
+                len(all_holds), route_color, len(same_color),
+            )
+
+            if same_color:
+                # --- Stage 2: Claude picks path from verified hold list ---
+                challenge = preferences.get("challenge_level", "moderate")
+                holds_list = "\n".join(
+                    f"  Hold {i + 1}: x={h['x']}%, y={h['y']}%"
+                    for i, h in enumerate(same_color)
+                )
+                prompt = f"""You are given a list of {route_color} climbing holds detected by computer vision. \
+These are the ONLY holds you may use — do NOT invent coordinates.
+
+Detected {route_color} holds (positions as % of image, 0,0 = top-left):
+{holds_list}
+
+Climber profile: {_profile_context(profile)}
+Challenge: {challenge}
+
+START is nearest to x={start_pos[0]:.1f}%, y={start_pos[1]:.1f}%
+END   is nearest to x={end_pos[0]:.1f}%, y={end_pos[1]:.1f}%
+
+Select the best climbing path from START to END:
+- Use ONLY x/y values copied exactly from the list above
+- Include 3–6 holds total (including start and end)
+- Each step must progress toward END (generally upward, y decreasing)
+- Skip a hold if it causes backtracking or is redundant
+
+Return ONLY valid JSON (no markdown, no explanation):
+{{
+  "route_color": "{route_color}",
+  "holds": [
+    {{"id": 1, "x": <x from list>, "y": <y from list>, "color": "{route_color}", "type": "unknown"}},
+    ...
+  ],
+  "route": [1, 2, ...],
+  "estimated_grade": "<V-grade>",
+  "description": "<one sentence>"
+}}"""
+
+                client = get_client()
+                message = await client.messages.create(
+                    model="claude-sonnet-4-6",
+                    max_tokens=800,
+                    system="Return ONLY valid JSON. No markdown, no explanation.",
+                    messages=[{"role": "user", "content": prompt}],
+                )
+                raw = message.content[0].text if message.content else "{}"
+                return await _parse_claude_json(raw)
+
+    # Fallback: pure Claude vision (no start/end, or OpenCV found nothing)
+    return await _detect_holds_vision_fallback(
+        image_bytes, media_type, profile, preferences, start_pos, end_pos
+    )
 
 
 async def analyze_route_sync(route: Any) -> str:

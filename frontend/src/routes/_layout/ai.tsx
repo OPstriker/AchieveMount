@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react"
 import { useRef, useState } from "react"
+import ReactMarkdown from "react-markdown"
 
 import { useAIStream } from "@/hooks/useAIStream"
 import { Badge } from "@/components/ui/badge"
@@ -85,8 +86,18 @@ function StreamingOutput({
   }
   return (
     <div className="relative">
-      <div className="rounded-md border bg-muted/30 p-4 text-sm whitespace-pre-wrap leading-relaxed min-h-24">
-        {content}
+      <div className="rounded-md border bg-muted/30 p-4 text-sm leading-relaxed min-h-24 prose prose-sm prose-neutral dark:prose-invert max-w-none
+        [&_h1]:text-base [&_h1]:font-bold [&_h1]:mt-4 [&_h1]:mb-1
+        [&_h2]:text-sm  [&_h2]:font-bold [&_h2]:mt-3 [&_h2]:mb-1
+        [&_h3]:text-sm  [&_h3]:font-semibold [&_h3]:mt-2 [&_h3]:mb-0.5
+        [&_ul]:list-disc  [&_ul]:pl-5 [&_ul]:my-1
+        [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1
+        [&_li]:my-0.5
+        [&_p]:my-1
+        [&_strong]:font-semibold
+        [&_code]:bg-muted [&_code]:rounded [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs
+        [&_hr]:border-border [&_hr]:my-3">
+        <ReactMarkdown>{content}</ReactMarkdown>
         {isStreaming && (
           <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-0.5 align-text-bottom" />
         )}
