@@ -3,7 +3,270 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { ItemsReadItemsData, ItemsReadItemsResponse, ItemsCreateItemData, ItemsCreateItemResponse, ItemsReadItemData, ItemsReadItemResponse, ItemsUpdateItemData, ItemsUpdateItemResponse, ItemsDeleteItemData, ItemsDeleteItemResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, PrivateCreateUserData, PrivateCreateUserResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse } from './types.gen';
+import type { AiPlanWallRouteData, AiPlanWallRouteResponse, AiGetRouteSuggestionsResponse, AiCheckInjuryRiskResponse, AiGetTrainingPlanResponse, AiAnalyzeRouteData, AiAnalyzeRouteResponse, AiReadInjuryAlertsData, AiReadInjuryAlertsResponse, AiAcknowledgeInjuryAlertData, AiAcknowledgeInjuryAlertResponse, ClimbingRoutesReadClimbingRoutesData, ClimbingRoutesReadClimbingRoutesResponse, ClimbingRoutesCreateClimbingRouteData, ClimbingRoutesCreateClimbingRouteResponse, ClimbingRoutesReadClimbingRouteData, ClimbingRoutesReadClimbingRouteResponse, ClimbingRoutesUpdateClimbingRouteData, ClimbingRoutesUpdateClimbingRouteResponse, ClimbingRoutesDeleteClimbingRouteData, ClimbingRoutesDeleteClimbingRouteResponse, ClimbingRoutesVerifyClimbingRouteData, ClimbingRoutesVerifyClimbingRouteResponse, ItemsReadItemsData, ItemsReadItemsResponse, ItemsCreateItemData, ItemsCreateItemResponse, ItemsReadItemData, ItemsReadItemResponse, ItemsUpdateItemData, ItemsUpdateItemResponse, ItemsDeleteItemData, ItemsDeleteItemResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, PrivateCreateUserData, PrivateCreateUserResponse, ProfilesReadMyProfileResponse, ProfilesUpdateMyProfileData, ProfilesUpdateMyProfileResponse, ProgressReadProgressSummaryResponse, ProgressReadGradePyramidData, ProgressReadGradePyramidResponse, SessionsReadSessionsData, SessionsReadSessionsResponse, SessionsCreateSessionData, SessionsCreateSessionResponse, SessionsReadSessionData, SessionsReadSessionResponse, SessionsUpdateSessionData, SessionsUpdateSessionResponse, SessionsDeleteSessionData, SessionsDeleteSessionResponse, SessionsAddAttemptData, SessionsAddAttemptResponse, SessionsDeleteAttemptData, SessionsDeleteAttemptResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse } from './types.gen';
+
+export class AiService {
+    /**
+     * Plan Wall Route
+     * PRIMARY FEATURE: Upload a climbing wall photo and receive an AI-generated
+     * step-by-step route plan tailored to the user's profile and preferences.
+     * @param data The data for the request.
+     * @param data.formData
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static planWallRoute(data: AiPlanWallRouteData): CancelablePromise<AiPlanWallRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/ai/plan-wall-route',
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Route Suggestions
+     * Stream Claude's personalized route recommendations based on user profile and history.
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static getRouteSuggestions(): CancelablePromise<AiGetRouteSuggestionsResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/ai/route-suggestions'
+        });
+    }
+    
+    /**
+     * Check Injury Risk
+     * Stream an AI injury risk assessment based on recent session patterns.
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static checkInjuryRisk(): CancelablePromise<AiCheckInjuryRiskResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/ai/injury-check'
+        });
+    }
+    
+    /**
+     * Get Training Plan
+     * Stream a personalized 4-week training plan.
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static getTrainingPlan(): CancelablePromise<AiGetTrainingPlanResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/ai/training-plan'
+        });
+    }
+    
+    /**
+     * Analyze Route
+     * Analyze a submitted route with AI and save the result to the route record.
+     * @param data The data for the request.
+     * @param data.routeId
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static analyzeRoute(data: AiAnalyzeRouteData): CancelablePromise<AiAnalyzeRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/ai/analyze-route/{route_id}',
+            path: {
+                route_id: data.routeId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Read Injury Alerts
+     * List stored injury alerts for the current user.
+     * @param data The data for the request.
+     * @param data.unacknowledgedOnly
+     * @returns InjuryAlertsPublic Successful Response
+     * @throws ApiError
+     */
+    public static readInjuryAlerts(data: AiReadInjuryAlertsData = {}): CancelablePromise<AiReadInjuryAlertsResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/ai/injury-alerts',
+            query: {
+                unacknowledged_only: data.unacknowledgedOnly
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Acknowledge Injury Alert
+     * Mark an injury alert as acknowledged.
+     * @param data The data for the request.
+     * @param data.alertId
+     * @returns InjuryAlertPublic Successful Response
+     * @throws ApiError
+     */
+    public static acknowledgeInjuryAlert(data: AiAcknowledgeInjuryAlertData): CancelablePromise<AiAcknowledgeInjuryAlertResponse> {
+        return __request(OpenAPI, {
+            method: 'PATCH',
+            url: '/api/v1/ai/injury-alerts/{alert_id}/acknowledge',
+            path: {
+                alert_id: data.alertId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+export class ClimbingRoutesService {
+    /**
+     * Read Climbing Routes
+     * List climbing routes with optional filters.
+     * @param data The data for the request.
+     * @param data.discipline
+     * @param data.gradeVMin
+     * @param data.gradeVMax
+     * @param data.skip
+     * @param data.limit
+     * @returns ClimbingRoutesPublic Successful Response
+     * @throws ApiError
+     */
+    public static readClimbingRoutes(data: ClimbingRoutesReadClimbingRoutesData = {}): CancelablePromise<ClimbingRoutesReadClimbingRoutesResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/climbing-routes/',
+            query: {
+                discipline: data.discipline,
+                grade_v_min: data.gradeVMin,
+                grade_v_max: data.gradeVMax,
+                skip: data.skip,
+                limit: data.limit
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Create Climbing Route
+     * Submit a new climbing route.
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns ClimbingRoutePublic Successful Response
+     * @throws ApiError
+     */
+    public static createClimbingRoute(data: ClimbingRoutesCreateClimbingRouteData): CancelablePromise<ClimbingRoutesCreateClimbingRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/climbing-routes/',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Read Climbing Route
+     * Get a single climbing route by ID.
+     * @param data The data for the request.
+     * @param data.id
+     * @returns ClimbingRoutePublic Successful Response
+     * @throws ApiError
+     */
+    public static readClimbingRoute(data: ClimbingRoutesReadClimbingRouteData): CancelablePromise<ClimbingRoutesReadClimbingRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/climbing-routes/{id}',
+            path: {
+                id: data.id
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Update Climbing Route
+     * Update a climbing route (owner or superuser only).
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.requestBody
+     * @returns ClimbingRoutePublic Successful Response
+     * @throws ApiError
+     */
+    public static updateClimbingRoute(data: ClimbingRoutesUpdateClimbingRouteData): CancelablePromise<ClimbingRoutesUpdateClimbingRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/climbing-routes/{id}',
+            path: {
+                id: data.id
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete Climbing Route
+     * Delete a climbing route (owner or superuser only).
+     * @param data The data for the request.
+     * @param data.id
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static deleteClimbingRoute(data: ClimbingRoutesDeleteClimbingRouteData): CancelablePromise<ClimbingRoutesDeleteClimbingRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/climbing-routes/{id}',
+            path: {
+                id: data.id
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Verify Climbing Route
+     * Mark a route as verified (superuser only).
+     * @param data The data for the request.
+     * @param data.id
+     * @returns ClimbingRoutePublic Successful Response
+     * @throws ApiError
+     */
+    public static verifyClimbingRoute(data: ClimbingRoutesVerifyClimbingRouteData): CancelablePromise<ClimbingRoutesVerifyClimbingRouteResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/climbing-routes/{id}/verify',
+            path: {
+                id: data.id
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
 
 export class ItemsService {
     /**
@@ -228,6 +491,237 @@ export class PrivateService {
             url: '/api/v1/private/users/',
             body: data.requestBody,
             mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+export class ProfilesService {
+    /**
+     * Read My Profile
+     * Get current user's climbing profile, creating a default one if it doesn't exist.
+     * @returns UserProfilePublic Successful Response
+     * @throws ApiError
+     */
+    public static readMyProfile(): CancelablePromise<ProfilesReadMyProfileResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/profiles/me'
+        });
+    }
+    
+    /**
+     * Update My Profile
+     * Update current user's climbing profile.
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns UserProfilePublic Successful Response
+     * @throws ApiError
+     */
+    public static updateMyProfile(data: ProfilesUpdateMyProfileData): CancelablePromise<ProfilesUpdateMyProfileResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/profiles/me',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+export class ProgressService {
+    /**
+     * Read Progress Summary
+     * Get high-level climbing stats for the current user.
+     * @returns ProgressSummary Successful Response
+     * @throws ApiError
+     */
+    public static readProgressSummary(): CancelablePromise<ProgressReadProgressSummaryResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/progress/summary'
+        });
+    }
+    
+    /**
+     * Read Grade Pyramid
+     * Get grade distribution histogram for the last N days.
+     * @param data The data for the request.
+     * @param data.discipline
+     * @param data.days
+     * @returns GradeCount Successful Response
+     * @throws ApiError
+     */
+    public static readGradePyramid(data: ProgressReadGradePyramidData = {}): CancelablePromise<ProgressReadGradePyramidResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/progress/grade-pyramid',
+            query: {
+                discipline: data.discipline,
+                days: data.days
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+export class SessionsService {
+    /**
+     * Read Sessions
+     * List current user's climbing sessions.
+     * @param data The data for the request.
+     * @param data.skip
+     * @param data.limit
+     * @returns ClimbingSessionsPublic Successful Response
+     * @throws ApiError
+     */
+    public static readSessions(data: SessionsReadSessionsData = {}): CancelablePromise<SessionsReadSessionsResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/sessions/',
+            query: {
+                skip: data.skip,
+                limit: data.limit
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Create Session
+     * Create a new climbing session.
+     * @param data The data for the request.
+     * @param data.requestBody
+     * @returns ClimbingSessionPublic Successful Response
+     * @throws ApiError
+     */
+    public static createSession(data: SessionsCreateSessionData): CancelablePromise<SessionsCreateSessionResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/sessions/',
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Read Session
+     * Get a session with all its attempts.
+     * @param data The data for the request.
+     * @param data.id
+     * @returns ClimbingSessionWithAttempts Successful Response
+     * @throws ApiError
+     */
+    public static readSession(data: SessionsReadSessionData): CancelablePromise<SessionsReadSessionResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/sessions/{id}',
+            path: {
+                id: data.id
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Update Session
+     * Update a climbing session.
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.requestBody
+     * @returns ClimbingSessionPublic Successful Response
+     * @throws ApiError
+     */
+    public static updateSession(data: SessionsUpdateSessionData): CancelablePromise<SessionsUpdateSessionResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/sessions/{id}',
+            path: {
+                id: data.id
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete Session
+     * Delete a session and all its attempts.
+     * @param data The data for the request.
+     * @param data.id
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static deleteSession(data: SessionsDeleteSessionData): CancelablePromise<SessionsDeleteSessionResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/sessions/{id}',
+            path: {
+                id: data.id
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Add Attempt
+     * Add an attempt to a session.
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.requestBody
+     * @returns SessionAttemptPublic Successful Response
+     * @throws ApiError
+     */
+    public static addAttempt(data: SessionsAddAttemptData): CancelablePromise<SessionsAddAttemptResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/sessions/{id}/attempts',
+            path: {
+                id: data.id
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Delete Attempt
+     * Remove an attempt from a session.
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.attemptId
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static deleteAttempt(data: SessionsDeleteAttemptData): CancelablePromise<SessionsDeleteAttemptResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/sessions/{id}/attempts/{attempt_id}',
+            path: {
+                id: data.id,
+                attempt_id: data.attemptId
+            },
             errors: {
                 422: 'Validation Error'
             }

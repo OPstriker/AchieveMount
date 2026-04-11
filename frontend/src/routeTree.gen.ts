@@ -16,7 +16,12 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutSessionsRouteImport } from './routes/_layout/sessions'
+import { Route as LayoutProgressRouteImport } from './routes/_layout/progress'
+import { Route as LayoutProfileRouteImport } from './routes/_layout/profile'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
+import { Route as LayoutClimbingRoutesRouteImport } from './routes/_layout/climbing-routes'
+import { Route as LayoutAiRouteImport } from './routes/_layout/ai'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 
 const SignupRoute = SignupRouteImport.update({
@@ -53,9 +58,34 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutSessionsRoute = LayoutSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutProgressRoute = LayoutProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutProfileRoute = LayoutProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutItemsRoute = LayoutItemsRouteImport.update({
   id: '/items',
   path: '/items',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutClimbingRoutesRoute = LayoutClimbingRoutesRouteImport.update({
+  id: '/climbing-routes',
+  path: '/climbing-routes',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutAiRoute = LayoutAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAdminRoute = LayoutAdminRouteImport.update({
@@ -65,14 +95,19 @@ const LayoutAdminRoute = LayoutAdminRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof LayoutIndexRoute
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/ai': typeof LayoutAiRoute
+  '/climbing-routes': typeof LayoutClimbingRoutesRoute
   '/items': typeof LayoutItemsRoute
+  '/profile': typeof LayoutProfileRoute
+  '/progress': typeof LayoutProgressRoute
+  '/sessions': typeof LayoutSessionsRoute
   '/settings': typeof LayoutSettingsRoute
-  '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -80,7 +115,12 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
+  '/ai': typeof LayoutAiRoute
+  '/climbing-routes': typeof LayoutClimbingRoutesRoute
   '/items': typeof LayoutItemsRoute
+  '/profile': typeof LayoutProfileRoute
+  '/progress': typeof LayoutProgressRoute
+  '/sessions': typeof LayoutSessionsRoute
   '/settings': typeof LayoutSettingsRoute
   '/': typeof LayoutIndexRoute
 }
@@ -92,21 +132,31 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
+  '/_layout/ai': typeof LayoutAiRoute
+  '/_layout/climbing-routes': typeof LayoutClimbingRoutesRoute
   '/_layout/items': typeof LayoutItemsRoute
+  '/_layout/profile': typeof LayoutProfileRoute
+  '/_layout/progress': typeof LayoutProgressRoute
+  '/_layout/sessions': typeof LayoutSessionsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
     | '/login'
     | '/recover-password'
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/ai'
+    | '/climbing-routes'
     | '/items'
+    | '/profile'
+    | '/progress'
+    | '/sessions'
     | '/settings'
-    | '/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -114,7 +164,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/admin'
+    | '/ai'
+    | '/climbing-routes'
     | '/items'
+    | '/profile'
+    | '/progress'
+    | '/sessions'
     | '/settings'
     | '/'
   id:
@@ -125,7 +180,12 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/_layout/admin'
+    | '/_layout/ai'
+    | '/_layout/climbing-routes'
     | '/_layout/items'
+    | '/_layout/profile'
+    | '/_layout/progress'
+    | '/_layout/sessions'
     | '/_layout/settings'
     | '/_layout/'
   fileRoutesById: FileRoutesById
@@ -171,7 +231,7 @@ declare module '@tanstack/react-router' {
     '/_layout': {
       id: '/_layout'
       path: ''
-      fullPath: ''
+      fullPath: '/'
       preLoaderRoute: typeof LayoutRouteImport
       parentRoute: typeof rootRouteImport
     }
@@ -189,11 +249,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/sessions': {
+      id: '/_layout/sessions'
+      path: '/sessions'
+      fullPath: '/sessions'
+      preLoaderRoute: typeof LayoutSessionsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/progress': {
+      id: '/_layout/progress'
+      path: '/progress'
+      fullPath: '/progress'
+      preLoaderRoute: typeof LayoutProgressRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/profile': {
+      id: '/_layout/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof LayoutProfileRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/items': {
       id: '/_layout/items'
       path: '/items'
       fullPath: '/items'
       preLoaderRoute: typeof LayoutItemsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/climbing-routes': {
+      id: '/_layout/climbing-routes'
+      path: '/climbing-routes'
+      fullPath: '/climbing-routes'
+      preLoaderRoute: typeof LayoutClimbingRoutesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/ai': {
+      id: '/_layout/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof LayoutAiRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/admin': {
@@ -208,14 +303,24 @@ declare module '@tanstack/react-router' {
 
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
+  LayoutAiRoute: typeof LayoutAiRoute
+  LayoutClimbingRoutesRoute: typeof LayoutClimbingRoutesRoute
   LayoutItemsRoute: typeof LayoutItemsRoute
+  LayoutProfileRoute: typeof LayoutProfileRoute
+  LayoutProgressRoute: typeof LayoutProgressRoute
+  LayoutSessionsRoute: typeof LayoutSessionsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
+  LayoutAiRoute: LayoutAiRoute,
+  LayoutClimbingRoutesRoute: LayoutClimbingRoutesRoute,
   LayoutItemsRoute: LayoutItemsRoute,
+  LayoutProfileRoute: LayoutProfileRoute,
+  LayoutProgressRoute: LayoutProgressRoute,
+  LayoutSessionsRoute: LayoutSessionsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutIndexRoute: LayoutIndexRoute,
 }
