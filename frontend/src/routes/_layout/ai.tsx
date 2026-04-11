@@ -25,6 +25,41 @@ export const Route = createFileRoute("/_layout/ai")({
   head: () => ({ meta: [{ title: "AI Coach - Rock Climber" }] }),
 })
 
+/** Resize + compress an image to at most maxPx on its longest side, returning a JPEG Blob. */
+async function compressImage(file: File, maxPx = 1920, quality = 0.82): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      let { width, height } = img
+      if (width <= maxPx && height <= maxPx) {
+        // Already small enough — still re-encode to JPEG to strip metadata
+        quality = Math.min(quality, 0.9)
+      }
+      const scale = Math.min(1, maxPx / Math.max(width, height))
+      width = Math.round(width * scale)
+      height = Math.round(height * scale)
+
+      const canvas = document.createElement("canvas")
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext("2d")!
+      ctx.drawImage(img, 0, 0, width, height)
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return reject(new Error("Canvas toBlob failed"))
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }))
+        },
+        "image/jpeg",
+        quality,
+      )
+    }
+    img.onerror = reject
+    img.src = url
+  })
+}
+
 function StreamingOutput({
   content,
   isStreaming,
@@ -62,27 +97,33 @@ function WallRoutePlanner() {
   const { content, isStreaming, error, startStreamWithForm } = useAIStream()
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [compressing, setCompressing] = useState(false)
   const [challengeLevel, setChallengeLevel] = useState("moderate")
   const [sessionNotes, setSessionNotes] = useState("")
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const loadFile = async (file: File) => {
+    setCompressing(true)
+    try {
+      const compressed = await compressImage(file)
+      setImageFile(compressed)
+      const reader = new FileReader()
+      reader.onload = (ev) => setPreview(ev.target?.result as string)
+      reader.readAsDataURL(compressed)
+    } finally {
+      setCompressing(false)
+    }
+  }
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
-    setImageFile(file)
-    const reader = new FileReader()
-    reader.onload = (ev) => setPreview(ev.target?.result as string)
-    reader.readAsDataURL(file)
+    if (file) loadFile(file)
   }
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     const file = e.dataTransfer.files?.[0]
-    if (!file) return
-    setImageFile(file)
-    const reader = new FileReader()
-    reader.onload = (ev) => setPreview(ev.target?.result as string)
-    reader.readAsDataURL(file)
+    if (file) loadFile(file)
   }
 
   const handleSubmit = async () => {
@@ -123,14 +164,18 @@ function WallRoutePlanner() {
             className="flex flex-col items-center gap-2 py-8 cursor-pointer"
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => !compressing && fileInputRef.current?.click()}
           >
             <div className="rounded-full bg-muted p-3">
-              <Camera className="h-6 w-6 text-muted-foreground" />
+              {compressing
+                ? <Loader2 className="h-6 w-6 text-muted-foreground animate-spin" />
+                : <Camera className="h-6 w-6 text-muted-foreground" />}
             </div>
-            <p className="text-sm font-medium">Drop a wall photo here</p>
+            <p className="text-sm font-medium">
+              {compressing ? "Compressing image…" : "Drop a wall photo here"}
+            </p>
             <p className="text-xs text-muted-foreground">or click to browse (JPEG, PNG, WEBP)</p>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" disabled={compressing}>
               <Upload className="h-4 w-4 mr-2" />
               Choose Photo
             </Button>
@@ -172,7 +217,7 @@ function WallRoutePlanner() {
 
       <Button
         onClick={handleSubmit}
-        disabled={!imageFile || isStreaming}
+        disabled={!imageFile || isStreaming || compressing}
         className="w-full"
         size="lg"
       >

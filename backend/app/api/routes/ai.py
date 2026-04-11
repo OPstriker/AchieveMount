@@ -50,10 +50,14 @@ async def plan_wall_route(
             profile=profile,
             preferences=prefs,
         ):
-            yield f"data: {chunk}\n\n"
+            yield f"data: {json.dumps(chunk)}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/route-suggestions")
@@ -70,10 +74,14 @@ async def get_route_suggestions(
 
     async def generate() -> Any:
         async for chunk in ai_service.stream_route_suggestions(profile, recent_sessions, routes):
-            yield f"data: {chunk}\n\n"
+            yield f"data: {json.dumps(chunk)}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/injury-check")
@@ -91,7 +99,7 @@ async def check_injury_risk(
         full_response: list[str] = []
         async for chunk in ai_service.stream_injury_assessment(profile, recent_sessions):
             full_response.append(chunk)
-            yield f"data: {chunk}\n\n"
+            yield f"data: {json.dumps(chunk)}\n\n"
 
         # Save a stored alert if sessions suggest risk
         if recent_sessions and len(recent_sessions) >= 5:
@@ -106,7 +114,11 @@ async def check_injury_risk(
 
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/training-plan")
@@ -120,10 +132,14 @@ async def get_training_plan(
 
     async def generate() -> Any:
         async for chunk in ai_service.stream_training_plan(profile, grade_pyramid):
-            yield f"data: {chunk}\n\n"
+            yield f"data: {json.dumps(chunk)}\n\n"
         yield "data: [DONE]\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/analyze-route/{route_id}", response_model=dict)

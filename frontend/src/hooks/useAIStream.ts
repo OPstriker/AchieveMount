@@ -1,5 +1,7 @@
 import { useState } from "react"
 
+const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "")
+
 export function useAIStream() {
   const [content, setContent] = useState("")
   const [isStreaming, setIsStreaming] = useState(false)
@@ -16,7 +18,7 @@ export function useAIStream() {
     setError(null)
     const token = localStorage.getItem("access_token")
     try {
-      const res = await fetch(`/api/v1${endpoint}`, {
+      const res = await fetch(`${API_BASE}/api/v1${endpoint}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -36,7 +38,11 @@ export function useAIStream() {
         if (done) break
         for (const line of dec.decode(value).split("\n\n")) {
           if (line.startsWith("data: ") && !line.includes("[DONE]")) {
-            setContent((prev) => prev + line.slice(6))
+            try {
+              setContent((prev) => prev + JSON.parse(line.slice(6)))
+            } catch {
+              setContent((prev) => prev + line.slice(6))
+            }
           }
         }
       }
@@ -53,7 +59,7 @@ export function useAIStream() {
     setError(null)
     const token = localStorage.getItem("access_token")
     try {
-      const res = await fetch(`/api/v1${endpoint}`, {
+      const res = await fetch(`${API_BASE}/api/v1${endpoint}`, {
         method: "POST",
         headers: {
           // NOTE: Do NOT set Content-Type — browser sets multipart boundary automatically
@@ -73,7 +79,11 @@ export function useAIStream() {
         if (done) break
         for (const line of dec.decode(value).split("\n\n")) {
           if (line.startsWith("data: ") && !line.includes("[DONE]")) {
-            setContent((prev) => prev + line.slice(6))
+            try {
+              setContent((prev) => prev + JSON.parse(line.slice(6)))
+            } catch {
+              setContent((prev) => prev + line.slice(6))
+            }
           }
         }
       }
