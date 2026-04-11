@@ -24,7 +24,7 @@ import useAuth from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout/climbing-routes")({
   component: ClimbingRoutesPage,
-  head: () => ({ meta: [{ title: "Routes - Rock Climber" }] }),
+  head: () => ({ meta: [{ title: "Routes - AchieveMount" }] }),
 })
 
 function gradeBadgeVariant(discipline: string) {

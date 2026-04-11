@@ -4,17 +4,20 @@ import {
   Brain,
   Calendar,
   Camera,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Mountain,
   Upload,
   X,
+  Zap,
 } from "lucide-react"
 import { useRef, useState } from "react"
 
 import { useAIStream } from "@/hooks/useAIStream"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -22,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 
 export const Route = createFileRoute("/_layout/ai")({
   component: AICoachPage,
-  head: () => ({ meta: [{ title: "AI Coach - Rock Climber" }] }),
+  head: () => ({ meta: [{ title: "AI Coach - AchieveMount" }] }),
 })
 
 /** Resize + compress an image to at most maxPx on its longest side, returning a JPEG Blob. */
@@ -34,7 +37,6 @@ async function compressImage(file: File, maxPx = 1920, quality = 0.82): Promise<
       URL.revokeObjectURL(url)
       let { width, height } = img
       if (width <= maxPx && height <= maxPx) {
-        // Already small enough — still re-encode to JPEG to strip metadata
         quality = Math.min(quality, 0.9)
       }
       const scale = Math.min(1, maxPx / Math.max(width, height))
@@ -60,6 +62,8 @@ async function compressImage(file: File, maxPx = 1920, quality = 0.82): Promise<
   })
 }
 
+const BRIEF_CUTOFF = 320
+
 function StreamingOutput({
   content,
   isStreaming,
@@ -71,24 +75,77 @@ function StreamingOutput({
   error: string | null
   placeholder: string
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const isLong = !isStreaming && content.length > BRIEF_CUTOFF
+  const displayContent = isLong && !expanded ? content.slice(0, BRIEF_CUTOFF) + "…" : content
+
   if (error) {
     return (
-      <div className="rounded-md bg-destructive/10 border border-destructive/20 p-4 text-sm text-destructive">
+      <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
         {error}
       </div>
     )
   }
+
   if (!content && !isStreaming) {
-    return <p className="text-muted-foreground text-sm italic">{placeholder}</p>
+    return (
+      <div className="rounded-lg border border-dashed p-4 text-center">
+        <p className="text-sm text-muted-foreground">{placeholder}</p>
+      </div>
+    )
   }
+
   return (
-    <div className="relative">
-      <div className="rounded-md border bg-muted/30 p-4 text-sm whitespace-pre-wrap leading-relaxed min-h-24">
-        {content}
+    <div className="rounded-lg border bg-card card-shadow overflow-hidden">
+      <div className="p-4 text-sm leading-relaxed whitespace-pre-wrap">
+        {displayContent}
         {isStreaming && (
-          <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-0.5 align-text-bottom" />
+          <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-0.5 align-text-bottom rounded-sm" />
         )}
       </div>
+      {isLong && (
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="w-full flex items-center justify-center gap-1.5 border-t py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+        >
+          {expanded ? (
+            <><ChevronUp className="h-3.5 w-3.5" /> Show less</>
+          ) : (
+            <><ChevronDown className="h-3.5 w-3.5" /> Read full analysis</>
+          )}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function ModeToggle({
+  brief,
+  onChange,
+}: {
+  brief: boolean
+  onChange: (v: boolean) => void
+}) {
+  return (
+    <div className="flex items-center gap-1 rounded-lg border p-1 w-fit">
+      <button
+        onClick={() => onChange(true)}
+        className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+          brief ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        <Zap className="h-3 w-3" />
+        Brief
+      </button>
+      <button
+        onClick={() => onChange(false)}
+        className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+          !brief ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        <Brain className="h-3 w-3" />
+        Detailed
+      </button>
     </div>
   )
 }
@@ -100,6 +157,7 @@ function WallRoutePlanner() {
   const [compressing, setCompressing] = useState(false)
   const [challengeLevel, setChallengeLevel] = useState("moderate")
   const [sessionNotes, setSessionNotes] = useState("")
+  const [brief, setBrief] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadFile = async (file: File) => {
@@ -132,26 +190,33 @@ function WallRoutePlanner() {
     formData.append("image", imageFile)
     formData.append(
       "preferences",
-      JSON.stringify({ challenge_level: challengeLevel, notes: sessionNotes })
+      JSON.stringify({ challenge_level: challengeLevel, notes: sessionNotes, brief })
     )
     await startStreamWithForm("/ai/plan-wall-route", formData)
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-md border-2 border-dashed p-4 text-center">
+      {/* Image upload */}
+      <div
+        className="rounded-xl border-2 border-dashed transition-colors hover:border-primary/50 cursor-pointer"
+        onDrop={handleDrop}
+        onDragOver={(e) => e.preventDefault()}
+        onClick={() => !preview && !compressing && fileInputRef.current?.click()}
+      >
         {preview ? (
-          <div className="relative inline-block">
+          <div className="relative p-2">
             <img
               src={preview}
               alt="Wall preview"
-              className="max-h-64 max-w-full rounded-md object-contain mx-auto"
+              className="max-h-52 max-w-full rounded-lg object-contain mx-auto"
             />
             <Button
               variant="secondary"
               size="sm"
-              className="absolute top-2 right-2"
-              onClick={() => {
+              className="absolute top-4 right-4"
+              onClick={(e) => {
+                e.stopPropagation()
                 setImageFile(null)
                 setPreview(null)
               }}
@@ -160,23 +225,18 @@ function WallRoutePlanner() {
             </Button>
           </div>
         ) : (
-          <div
-            className="flex flex-col items-center gap-2 py-8 cursor-pointer"
-            onDrop={handleDrop}
-            onDragOver={(e) => e.preventDefault()}
-            onClick={() => !compressing && fileInputRef.current?.click()}
-          >
-            <div className="rounded-full bg-muted p-3">
+          <div className="flex flex-col items-center gap-2 py-10">
+            <div className="rounded-full bg-primary/10 p-3">
               {compressing
-                ? <Loader2 className="h-6 w-6 text-muted-foreground animate-spin" />
-                : <Camera className="h-6 w-6 text-muted-foreground" />}
+                ? <Loader2 className="h-6 w-6 text-primary animate-spin" />
+                : <Camera className="h-6 w-6 text-primary" />}
             </div>
             <p className="text-sm font-medium">
-              {compressing ? "Compressing image…" : "Drop a wall photo here"}
+              {compressing ? "Compressing…" : "Drop a wall photo here"}
             </p>
-            <p className="text-xs text-muted-foreground">or click to browse (JPEG, PNG, WEBP)</p>
-            <Button variant="outline" size="sm" disabled={compressing}>
-              <Upload className="h-4 w-4 mr-2" />
+            <p className="text-xs text-muted-foreground">JPEG · PNG · WEBP</p>
+            <Button variant="outline" size="sm" disabled={compressing} className="mt-1">
+              <Upload className="h-3.5 w-3.5 mr-1.5" />
               Choose Photo
             </Button>
           </div>
@@ -190,29 +250,32 @@ function WallRoutePlanner() {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label>Challenge Level</Label>
+      {/* Controls row */}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1.5 flex-1 min-w-32">
+          <Label className="text-xs">Challenge Level</Label>
           <Select value={challengeLevel} onValueChange={setChallengeLevel}>
-            <SelectTrigger>
+            <SelectTrigger className="h-9">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="comfortable">Comfortable (easier, technique focus)</SelectItem>
-              <SelectItem value="moderate">Moderate (my current level)</SelectItem>
-              <SelectItem value="challenging">Challenging (push my limits)</SelectItem>
+              <SelectItem value="comfortable">Comfortable</SelectItem>
+              <SelectItem value="moderate">Moderate</SelectItem>
+              <SelectItem value="challenging">Challenging</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Session Notes (optional)</Label>
+        <div className="flex flex-col gap-1.5 flex-1 min-w-40">
+          <Label className="text-xs">Notes (optional)</Label>
           <Textarea
             value={sessionNotes}
             onChange={(e) => setSessionNotes(e.target.value)}
-            placeholder="e.g. warm-up session, focused on footwork"
+            placeholder="e.g. focusing on footwork"
             rows={1}
+            className="min-h-9 resize-none"
           />
         </div>
+        <ModeToggle brief={brief} onChange={setBrief} />
       </div>
 
       <Button
@@ -222,15 +285,9 @@ function WallRoutePlanner() {
         size="lg"
       >
         {isStreaming ? (
-          <>
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Analyzing wall...
-          </>
+          <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Analyzing wall…</>
         ) : (
-          <>
-            <Brain className="h-4 w-4 mr-2" />
-            Plan My Route
-          </>
+          <><Brain className="h-4 w-4 mr-2" />Plan My Route</>
         )}
       </Button>
 
@@ -238,118 +295,49 @@ function WallRoutePlanner() {
         content={content}
         isStreaming={isStreaming}
         error={error}
-        placeholder="Upload a photo of the climbing wall and click 'Plan My Route' to get AI-powered route suggestions tailored to your profile."
+        placeholder="Upload a wall photo to get AI-powered route suggestions."
       />
     </div>
   )
 }
 
-function InjuryCheckPanel() {
+function SimpleAIPanel({
+  endpoint,
+  icon: Icon,
+  label,
+  loadingLabel,
+  placeholder,
+}: {
+  endpoint: string
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  loadingLabel: string
+  placeholder: string
+}) {
   const { content, isStreaming, error, startStream } = useAIStream()
+  const [brief, setBrief] = useState(true)
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Claude will analyze your recent climbing sessions and alert you to potential injury risks
-        based on your training volume, fatigue patterns, and physical limitations.
-      </p>
-      <Button
-        onClick={() => startStream("/ai/injury-check", {})}
-        disabled={isStreaming}
-        variant="outline"
-        className="w-full"
-      >
-        {isStreaming ? (
-          <>
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Analyzing...
-          </>
-        ) : (
-          <>
-            <AlertTriangle className="h-4 w-4 mr-2" />
-            Run Injury Risk Check
-          </>
-        )}
-      </Button>
+      <div className="flex items-center justify-between">
+        <ModeToggle brief={brief} onChange={setBrief} />
+        <Button
+          onClick={() => startStream(endpoint, { brief })}
+          disabled={isStreaming}
+          size="sm"
+        >
+          {isStreaming ? (
+            <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />{loadingLabel}</>
+          ) : (
+            <><Icon className="h-3.5 w-3.5 mr-1.5" />{label}</>
+          )}
+        </Button>
+      </div>
       <StreamingOutput
         content={content}
         isStreaming={isStreaming}
         error={error}
-        placeholder="Click above to get an AI injury risk assessment based on your last 30 days of sessions."
-      />
-    </div>
-  )
-}
-
-function RouteSuggestionsPanel() {
-  const { content, isStreaming, error, startStream } = useAIStream()
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Claude will recommend routes from the community database based on your skill level,
-        recent climbing history, and personal goals.
-      </p>
-      <Button
-        onClick={() => startStream("/ai/route-suggestions", {})}
-        disabled={isStreaming}
-        variant="outline"
-        className="w-full"
-      >
-        {isStreaming ? (
-          <>
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Generating...
-          </>
-        ) : (
-          <>
-            <Mountain className="h-4 w-4 mr-2" />
-            Get Route Recommendations
-          </>
-        )}
-      </Button>
-      <StreamingOutput
-        content={content}
-        isStreaming={isStreaming}
-        error={error}
-        placeholder="Click above to get personalized route recommendations from your community's route database."
-      />
-    </div>
-  )
-}
-
-function TrainingPlanPanel() {
-  const { content, isStreaming, error, startStream } = useAIStream()
-
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Claude will build a personalized 4-week training plan based on your current level,
-        grade pyramid, and goals — including finger training, strength work, and recovery.
-      </p>
-      <Button
-        onClick={() => startStream("/ai/training-plan", {})}
-        disabled={isStreaming}
-        variant="outline"
-        className="w-full"
-      >
-        {isStreaming ? (
-          <>
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Building plan...
-          </>
-        ) : (
-          <>
-            <Calendar className="h-4 w-4 mr-2" />
-            Generate Training Plan
-          </>
-        )}
-      </Button>
-      <StreamingOutput
-        content={content}
-        isStreaming={isStreaming}
-        error={error}
-        placeholder="Click above to generate a personalized 4-week training plan tailored to your climbing level and goals."
+        placeholder={placeholder}
       />
     </div>
   )
@@ -358,45 +346,46 @@ function TrainingPlanPanel() {
 function AICoachPage() {
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Brain className="h-6 w-6" />
-          AI Climbing Coach
+      <div className="rounded-xl gradient-hero border p-6">
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
+          <div className="rounded-lg bg-primary/10 p-2">
+            <Brain className="h-6 w-6 text-primary" />
+          </div>
+          AI Coach
         </h1>
-        <p className="text-muted-foreground">
-          Powered by Claude — upload a wall photo or get personalized coaching advice
+        <p className="text-muted-foreground mt-1">
+          Powered by Claude — personalized insights from your climbing data
         </p>
       </div>
 
       <Tabs defaultValue="wall-planner">
-        <TabsList className="grid grid-cols-4 w-full">
-          <TabsTrigger value="wall-planner" className="flex items-center gap-1.5">
+        <TabsList className="w-full grid grid-cols-4">
+          <TabsTrigger value="wall-planner" className="gap-1.5">
             <Camera className="h-4 w-4" />
             <span className="hidden sm:inline">Wall Planner</span>
-            <Badge variant="secondary" className="ml-1 text-xs hidden sm:inline-flex">New</Badge>
+            <Badge variant="secondary" className="text-xs hidden sm:inline-flex px-1 py-0">New</Badge>
           </TabsTrigger>
-          <TabsTrigger value="injury-check">
-            <AlertTriangle className="h-4 w-4 sm:mr-1.5" />
-            <span className="hidden sm:inline">Injury Check</span>
+          <TabsTrigger value="injury-check" className="gap-1.5">
+            <AlertTriangle className="h-4 w-4" />
+            <span className="hidden sm:inline">Injury</span>
           </TabsTrigger>
-          <TabsTrigger value="route-suggestions">
-            <Mountain className="h-4 w-4 sm:mr-1.5" />
+          <TabsTrigger value="route-suggestions" className="gap-1.5">
+            <Mountain className="h-4 w-4" />
             <span className="hidden sm:inline">Routes</span>
           </TabsTrigger>
-          <TabsTrigger value="training-plan">
-            <Calendar className="h-4 w-4 sm:mr-1.5" />
+          <TabsTrigger value="training-plan" className="gap-1.5">
+            <Calendar className="h-4 w-4" />
             <span className="hidden sm:inline">Training</span>
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="wall-planner">
-          <Card>
-            <CardHeader>
-              <CardTitle>Route Planner — Wall Analysis</CardTitle>
-              <CardDescription>
-                Upload a photo of a climbing wall and Claude will analyze the holds and suggest
-                an optimal route based on your profile and preferences.
-              </CardDescription>
+        <TabsContent value="wall-planner" className="mt-4">
+          <Card className="card-shadow">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Camera className="h-4 w-4 text-primary" />
+                Wall Route Planner
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <WallRoutePlanner />
@@ -404,44 +393,62 @@ function AICoachPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="injury-check">
-          <Card>
-            <CardHeader>
-              <CardTitle>Injury Risk Assessment</CardTitle>
-              <CardDescription>
-                AI analysis of your recent climbing patterns to identify overuse and injury risks.
-              </CardDescription>
+        <TabsContent value="injury-check" className="mt-4">
+          <Card className="card-shadow">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-accent" />
+                Injury Risk Check
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <InjuryCheckPanel />
+              <SimpleAIPanel
+                endpoint="/ai/injury-check"
+                icon={AlertTriangle}
+                label="Run Check"
+                loadingLabel="Analyzing…"
+                placeholder="Run a check to get injury risk insights from your recent sessions."
+              />
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="route-suggestions">
-          <Card>
-            <CardHeader>
-              <CardTitle>Route Recommendations</CardTitle>
-              <CardDescription>
-                Personalized route picks from the community database based on your level and history.
-              </CardDescription>
+        <TabsContent value="route-suggestions" className="mt-4">
+          <Card className="card-shadow">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Mountain className="h-4 w-4 text-primary" />
+                Route Recommendations
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <RouteSuggestionsPanel />
+              <SimpleAIPanel
+                endpoint="/ai/route-suggestions"
+                icon={Mountain}
+                label="Get Picks"
+                loadingLabel="Finding routes…"
+                placeholder="Get personalized route picks based on your level and history."
+              />
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="training-plan">
-          <Card>
-            <CardHeader>
-              <CardTitle>Training Plan Generator</CardTitle>
-              <CardDescription>
-                A 4-week structured plan tailored to your current level, goals, and schedule.
-              </CardDescription>
+        <TabsContent value="training-plan" className="mt-4">
+          <Card className="card-shadow">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-primary" />
+                Training Plan
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <TrainingPlanPanel />
+              <SimpleAIPanel
+                endpoint="/ai/training-plan"
+                icon={Calendar}
+                label="Build Plan"
+                loadingLabel="Building…"
+                placeholder="Generate a structured training plan tailored to your climbing level and goals."
+              />
             </CardContent>
           </Card>
         </TabsContent>

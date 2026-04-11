@@ -11,7 +11,7 @@ import useAuth from "@/hooks/useAuth"
 export const Route = createFileRoute("/_layout/")({
   component: Dashboard,
   head: () => ({
-    meta: [{ title: "Dashboard - Rock Climber" }],
+    meta: [{ title: "Dashboard - AchieveMount" }],
   }),
 })
 
@@ -20,22 +20,26 @@ function StatCard({
   value,
   icon: Icon,
   description,
+  iconColor = "primary",
 }: {
   title: string
   value: string | number
   icon: React.ComponentType<{ className?: string }>
   description?: string
+  iconColor?: "primary" | "accent"
 }) {
   return (
-    <Card>
+    <Card className="card-shadow">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <div className={iconColor === "accent" ? "rounded-lg p-2 bg-accent/10" : "rounded-lg p-2 bg-primary/10"}>
+          <Icon className={iconColor === "accent" ? "h-4 w-4 text-accent" : "h-4 w-4 text-primary"} />
+        </div>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
+        <div className="text-3xl font-bold tracking-tight">{value}</div>
         {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground mt-1">{description}</p>
         )}
       </CardContent>
     </Card>
@@ -64,11 +68,11 @@ function Dashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+      <div className="rounded-xl gradient-hero border p-6">
+        <h1 className="text-3xl font-bold tracking-tight">
           Welcome back, {currentUser?.full_name || currentUser?.email}
         </h1>
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground mt-1">
           Here's your climbing overview
         </p>
       </div>
@@ -80,12 +84,14 @@ function Dashboard() {
           value={summary?.total_sessions ?? "—"}
           icon={Activity}
           description="All time"
+          iconColor="primary"
         />
         <StatCard
           title="Routes Sent"
           value={summary?.total_routes_sent ?? "—"}
           icon={Mountain}
           description="Completed climbs"
+          iconColor="accent"
         />
         <StatCard
           title="Max Boulder Grade"
@@ -97,6 +103,7 @@ function Dashboard() {
           }
           icon={TrendingUp}
           description="Highest completed"
+          iconColor="primary"
         />
       </div>
 
@@ -136,9 +143,9 @@ function Dashboard() {
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Recent Sessions */}
-        <Card>
+        <Card className="card-shadow">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Recent Sessions</CardTitle>
+            <CardTitle className="text-base font-semibold">Recent Sessions</CardTitle>
             <Button variant="ghost" size="sm" asChild>
               <Link to="/sessions">View all</Link>
             </Button>
@@ -174,32 +181,32 @@ function Dashboard() {
         </Card>
 
         {/* Quick Actions */}
-        <Card>
+        <Card className="card-shadow">
           <CardHeader>
-            <CardTitle className="text-base">Quick Actions</CardTitle>
+            <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Button asChild className="justify-start" variant="outline">
+            <Button asChild className="justify-start h-11 border-l-4 border-l-transparent hover:border-l-accent hover:bg-accent/5 transition-all" variant="ghost">
               <Link to="/ai">
-                <Brain className="h-4 w-4 mr-2" />
+                <Brain className="h-4 w-4 mr-2 text-primary" />
                 Plan a route with AI
               </Link>
             </Button>
-            <Button asChild className="justify-start" variant="outline">
+            <Button asChild className="justify-start h-11 border-l-4 border-l-transparent hover:border-l-accent hover:bg-accent/5 transition-all" variant="ghost">
               <Link to="/sessions">
-                <Activity className="h-4 w-4 mr-2" />
+                <Activity className="h-4 w-4 mr-2 text-primary" />
                 Log a climbing session
               </Link>
             </Button>
-            <Button asChild className="justify-start" variant="outline">
+            <Button asChild className="justify-start h-11 border-l-4 border-l-transparent hover:border-l-accent hover:bg-accent/5 transition-all" variant="ghost">
               <Link to="/climbing-routes">
-                <Mountain className="h-4 w-4 mr-2" />
+                <Mountain className="h-4 w-4 mr-2 text-primary" />
                 Browse routes
               </Link>
             </Button>
-            <Button asChild className="justify-start" variant="outline">
+            <Button asChild className="justify-start h-11 border-l-4 border-l-transparent hover:border-l-accent hover:bg-accent/5 transition-all" variant="ghost">
               <Link to="/progress">
-                <TrendingUp className="h-4 w-4 mr-2" />
+                <TrendingUp className="h-4 w-4 mr-2 text-primary" />
                 View my progress
               </Link>
             </Button>

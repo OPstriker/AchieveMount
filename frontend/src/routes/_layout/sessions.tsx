@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Activity, Plus, Trash2 } from "lucide-react"
+import { Activity, CheckCircle2, ChevronDown, ChevronUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -10,6 +10,7 @@ import {
   type ClimbingSessionCreate,
   type SessionAttemptCreate,
 } from "@/client"
+import { useAIStream } from "@/hooks/useAIStream"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -27,75 +28,181 @@ import { Textarea } from "@/components/ui/textarea"
 
 export const Route = createFileRoute("/_layout/sessions")({
   component: SessionsPage,
-  head: () => ({ meta: [{ title: "Sessions - Rock Climber" }] }),
+  head: () => ({ meta: [{ title: "Sessions - AchieveMount" }] }),
 })
+
+const BRIEF_CUTOFF = 320
+
+function RecoveryAdvice({
+  content,
+  isStreaming,
+  error,
+}: {
+  content: string
+  isStreaming: boolean
+  error: string | null
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const isLong = !isStreaming && content.length > BRIEF_CUTOFF
+  const displayContent = isLong && !expanded ? content.slice(0, BRIEF_CUTOFF) + "…" : content
+
+  if (error) {
+    return (
+      <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
+        {error}
+      </div>
+    )
+  }
+
+  if (!content && !isStreaming) {
+    return (
+      <div className="rounded-lg border border-dashed p-4 text-center">
+        <p className="text-sm text-muted-foreground italic">Generating recovery tips…</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border bg-card overflow-hidden">
+      <div className="p-4 text-sm leading-relaxed whitespace-pre-wrap">
+        {displayContent}
+        {isStreaming && (
+          <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-0.5 align-text-bottom rounded-sm" />
+        )}
+      </div>
+      {isLong && (
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="w-full flex items-center justify-center gap-1.5 border-t py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+        >
+          {expanded ? (
+            <><ChevronUp className="h-3.5 w-3.5" /> Show less</>
+          ) : (
+            <><ChevronDown className="h-3.5 w-3.5" /> Read full advice</>
+          )}
+        </button>
+      )}
+    </div>
+  )
+}
 
 function AddSessionDialog() {
   const [open, setOpen] = useState(false)
+  const [step, setStep] = useState<"form" | "recovery">("form")
   const queryClient = useQueryClient()
   const { register, handleSubmit, reset } = useForm<ClimbingSessionCreate>()
+  const { content, isStreaming, error, startStream } = useAIStream()
 
   const mutation = useMutation({
     mutationFn: (data: ClimbingSessionCreate) =>
       SessionsService.createSession({ requestBody: data }),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["sessions"] })
       toast.success("Session logged!")
-      setOpen(false)
-      reset()
+      setStep("recovery")
+      startStream("/ai/recovery-advice", {
+        fatigue_level: variables.fatigue_level ?? null,
+        duration_minutes: variables.duration_minutes ?? null,
+        notes: variables.notes ?? "",
+        brief: true,
+      })
     },
     onError: () => toast.error("Failed to log session"),
   })
 
+  const handleOpenChange = (v: boolean) => {
+    setOpen(v)
+    if (!v) {
+      setStep("form")
+      reset()
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <Plus className="h-4 w-4 mr-2" />
           Log Session
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Log Climbing Session</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label>Date *</Label>
-              <Input type="date" {...register("session_date", { required: true })} />
+      <DialogContent className="max-w-md">
+        {step === "form" ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Log Climbing Session</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit((data) => mutation.mutate(data))} className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label>Date *</Label>
+                  <Input type="date" {...register("session_date", { required: true })} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Duration (min)</Label>
+                  <Input
+                    type="number"
+                    {...register("duration_minutes", { valueAsNumber: true })}
+                    placeholder="90"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Location</Label>
+                <Input {...register("location")} placeholder="e.g. Brooklyn Boulders" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Fatigue Level (1–10)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  {...register("fatigue_level", { valueAsNumber: true })}
+                  placeholder="5"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>How did the session go?</Label>
+                <Textarea
+                  {...register("notes")}
+                  placeholder="e.g. Felt strong on overhangs, fingers a bit tweaky at the end…"
+                  rows={3}
+                />
+              </div>
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Logging…</>
+                ) : (
+                  "Log Session"
+                )}
+              </Button>
+            </form>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-primary" />
+                Session Logged
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <div className="rounded-lg bg-accent/10 p-1.5">
+                  <Sparkles className="h-4 w-4 text-accent" />
+                </div>
+                <p className="text-sm font-medium">Recovery Tips</p>
+                {isStreaming && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-auto" />
+                )}
+              </div>
+              <RecoveryAdvice content={content} isStreaming={isStreaming} error={error} />
+              <Button onClick={() => handleOpenChange(false)} className="mt-1">
+                Done
+              </Button>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Duration (minutes)</Label>
-              <Input
-                type="number"
-                {...register("duration_minutes", { valueAsNumber: true })}
-                placeholder="90"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Location</Label>
-            <Input {...register("location")} placeholder="e.g. Brooklyn Boulders" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Fatigue Level (1-10)</Label>
-            <Input
-              type="number"
-              min={1}
-              max={10}
-              {...register("fatigue_level", { valueAsNumber: true })}
-              placeholder="5"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label>Notes</Label>
-            <Textarea {...register("notes")} placeholder="How did the session go?" rows={2} />
-          </div>
-          <Button type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "Logging..." : "Log Session"}
-          </Button>
-        </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -241,7 +348,7 @@ function SessionCard({ session }: { session: any }) {
   })
 
   return (
-    <Card>
+    <Card className="card-shadow">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
@@ -255,15 +362,11 @@ function SessionCard({ session }: { session: any }) {
             <p className="text-sm text-muted-foreground">
               {session.location && `📍 ${session.location} · `}
               {session.duration_minutes && `${session.duration_minutes}min`}
-              {session.fatigue_level && ` · Fatigue: ${session.fatigue_level}/10`}
+              {session.fatigue_level && ` · Fatigue ${session.fatigue_level}/10`}
             </p>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setExpanded(!expanded)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
               {expanded ? "Hide" : "View"}
             </Button>
             <Button
@@ -280,6 +383,9 @@ function SessionCard({ session }: { session: any }) {
       {expanded && (
         <CardContent>
           <div className="flex flex-col gap-3">
+            {session.notes && (
+              <p className="text-sm text-muted-foreground italic">"{session.notes}"</p>
+            )}
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-medium">Attempts</h4>
               <AddAttemptDialog sessionId={session.id} />
