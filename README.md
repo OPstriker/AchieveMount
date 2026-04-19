@@ -23,4 +23,4 @@ FastAPI · PostgreSQL · React · Claude AI · OpenCV · Docker
 
 ## Team
 
-Jingru, Jillian, Miles, Sanjith, Johnny — NEU Buildathon 2026
+Jingru, Jillian, Miles, Sanjith, Johnny — Babson Buildathon 2026
